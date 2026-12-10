@@ -2,45 +2,141 @@ version: "1.0"
 decisions:
   プラットフォーム:
     - id: platform-001-supported-host
-      decision: "対象環境はAMD Ryzen AI Max+ 395搭載機上のUbuntu 24.04 LTSに限定する。"
-      status: "⚠️Discussion Approved"
-      link: "records/local-ai-setup-baseline.md"
+      decision: "AMD Ryzen AI Max+ 395搭載機の対応OSはUbuntu 26.04 LTSに限定する。CPUモデル名は大文字小文字を区別せず照合するが、SKUはRyzen AI Max+ 395に限定する。後続のUbuntu LTSはリリースごとの互換性検証後にのみ追加し、Ubuntu 24.04と中間リリースは対象外とする。"
+      status: "✅️Implementation Approved"
+      link: "records/local-ai-setup-ubuntu-2604-support.md"
     - id: platform-002-rocm-version-policy
       decision: "このホストで検証済みの最新ROCm 10.xを優先して正確なバージョンを固定する。必要に応じてアプリ別ROCmユーザー空間を許可し、ホストドライバーとの互換性を確認する。"
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
       sub_decisions:
         - id: platform-002-1-compatibility-gate
-          decision: "必須アプリに検証済みランタイム経路がない場合は互換性の問題を明示し、アプリを黙って省略したりホストROCmをダウングレードしたりしない。"
-          status: "⚠️Discussion Approved"
+          decision: "明示的に有効化されたUbuntu LTS、稼働カーネル、ホストドライバー、すべての必須アプリランタイムに対応経路があるか確認する。未検証リリースはシステム変更前に拒否し、インストール後にランタイムスモークテストを行う。アプリを黙って省略したり、ホストROCmをダウングレードしたりせず、失敗させる。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ubuntu-2604-support.md"
+        - id: platform-002-2-kernel-preflight
+          decision: "稼働カーネルは7.0以降を必須とする。要件を満たさない場合はシステム変更前に停止し、カーネルの導入/切り替えや再起動を行わない。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: platform-002-3-host-rocm-pin
+          decision: "Ubuntu 26.04ではAMDのubuntu2604リポジトリからgfx1151向けROCm Core 10.1.0を導入し、amdrocm10.1-gfx1151=10.1.0-3 と amdrocm-core-dev10.1-gfx1151=10.1.0-3 に固定する。Ubuntu対応のインボックスカーネルドライバーを使い、後続LTSのリポジトリ/固定版の組み合わせは検証後にのみ追加する。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ubuntu-2604-support.md"
+        - id: platform-002-4-rocm-repository-signing-key
+          decision: "Ubuntu 26.04ではROCm CoreのAPT鍵をkeyserver.ubuntu.comから主鍵フィンガープリント D0F004A0025A1145C7807FCD0701EAC4D5E02107 で取得し、使用前に一致を検証する。source-scopedなsigned-byによるAPT署名検証を維持する。既知のインストーラー管理下にある旧鍵リングのみ移行し、不明な鍵/ソース状態では失敗させる。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ubuntu-2604-rocm-signing-key.md"
   アプリケーション:
     - id: applications-001-supported-ai-stack
       decision: "llama.cpp、Ollama、vLLM、選定したStable Diffusion WebUIのSD.Next、ComfyUIを対象とする。検証済みのバージョンを固定して導入し、モデルのダウンロードは範囲外とする。"
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
+      sub_decisions:
+        - id: applications-001-1-release-pins
+          decision: "llama.cpp v0.7.0（620d2225cc436ab0b001e3200e590e3b286ef9ab）、公式のOllama v0.40.11 ollama-linux-amd64.tar.zstベースアーカイブ（SHA-256 7bedab90dd122661be78798e9f0edf37fccf0cccf2699d2c58ea1a3afdc04b6d）とollama-linux-amd64-rocm.tar.zstアドオン（SHA-256 0e45493c905b781108cdce1986dfcdb629b29c829f326ded12fc4abde1299d8e）、vLLM v0.32.0（5df63a7203cdb9328d824a27b682e77c7b9928be）、ComfyUI v0.43.0（426f5eea52a7ece1dd599fff4cb6cd1f352ddd24）、SD.Next（936d0d84b8f72c4467f5b100b3f0970643c0d78d）に固定する。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ollama-archive-layout.md"
+        - id: applications-001-2-ollama-archive-composition
+          decision: "固定したOllama v0.40.11の両アセットでSHA-256を検証し、ベースをROCmアドオンより先に同一の隔離ステージング領域へ展開する。bin/ollama と lib/ollama/rocm_v7_2 を確認した場合に限り公開し、不完全な導入は公開せず失敗させる。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ollama-archive-layout.md"
   ランタイム:
     - id: runtime-001-per-app-python-pytorch
       decision: "必要なアプリごとにPythonとPyTorchのバージョンを固定し、環境をアプリ別に保つ。インストール済みのprotoを優先し、なければmiseを使う。どちらもなければ前提不足を明示して停止し、管理ツールは自動導入しない。"
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
+      sub_decisions:
+        - id: runtime-001-1-python-pin
+          decision: "vLLM、ComfyUI、SD.Nextのアプリ別環境にはPython 3.12.16を使う。llama.cppとOllamaはこれらのPython環境を使わない。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: runtime-001-2-image-pytorch-pins
+          decision: "ComfyUIとSD.NextにはAMD ROCm 7.2.1 wheelのtorch 2.9.1+rocm7.2.1.lw.gitff65f5bc、torchvision 0.24.0+rocm7.2.1.gitb919bd0c、triton 3.5.1+rocm7.2.1.gita272dfa8、torchaudio 2.9.0+rocm7.2.1.gite3c6ee2bを使う。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: runtime-001-3-managed-python-selection
+          decision: "新規のアプリ別Python環境には承認済みの固定版のみを使う。未導入の場合は別のインストール済みPythonを選ばず、選択済み管理ツールから固定版を導入する。環境作成前に必要なCPython 3.12 ABIを検証する。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-python-vllm-selection.md"
+        - id: runtime-001-4-image-rocm-library-path
+          decision: "固定AMD ROCm 7.2.1 PyTorch構成を使うComfyUIとSD.Nextでは、インストーラーのスモークテストとユーザー起動コマンドに、検出したホストROCmのlibディレクトリをLD_LIBRARY_PATHの先頭へ追加し、既存値を保持する。グローバルリンカ設定は変更せず、このホストROCmパスをvLLMへ適用しない。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-image-rocm-library-path.md"
     - id: runtime-002-vllm-build-fallback
       decision: "互換性のあるstable版vLLM wheelを優先し、なければ上流の固定コミットからビルドして、ビルドとGPUスモークテストを検証する。未固定のnightlyは使わない。"
-      status: "⚠️Discussion Approved"
-      link: "records/local-ai-setup-baseline.md"
+      status: "✅️Implementation Approved"
+      link: "records/local-ai-setup-implementation.md"
+      sub_decisions:
+        - id: runtime-002-1-vllm-stable-wheel
+          decision: "CPython 3.12向けvLLM 0.32.0+rocm723 wheelをコミット5df63a7203cdb9328d824a27b682e77c7b9928beから取得し、torch 2.13.0+git733fca1、triton 3.8.0+git669b31ac、torchvision 0.28.0+8fb8771とともに専用環境へ導入する。ROCm 7.2.1のPyTorch構成と混在させない。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: runtime-002-2-vllm-openmpi-runtime
+          decision: "プロジェクト内のvLLM用MPI配置先が存在する場合は、完全かつ互換な場合のみ再利用し、それ以外は変更せず失敗する。未導入の場合はロード可能なホストlibmpi_cxx.so.40を使い、利用できなければ公式ソースアーカイブのSHA-256 466f68e3132a1dc02710cc2011fafced8336d98359fa2dae4dddcfd5719f12a9を固定したC++バインディング付きOpen MPI 4.1.8を別のプロジェクト内配置先にビルドする。ホストとアプリ状態を変更しない。選択ランタイムをvLLM import/GPUスモークテストとユーザーコマンドに適用し、ローカル版のOPAL_PREFIX、LD_LIBRARY_PATH、PATHは有効化ヘルパーで設定する。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-vllm-mpi-runtime.md"
   インストール:
     - id: installation-001-installer-contract
       decision: "ルート直下のinstall.shは引数なしで全体のワンショットセットアップを行い、--helpでUsageを表示し、curl | bashでの実行に対応する。"
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
       sub_decisions:
         - id: installation-001-1-install-scope
           decision: "AIアプリとアプリ別環境はユーザー所有とする。ユーザー権限のグローバル方式があるアプリはそれを使い、なければ実行元プロジェクトディレクトリに配置する。sudoはOSおよびホストROCmの依存関係に限る。"
-          status: "⚠️Discussion Approved"
+          status: "✅️Implementation Approved"
         - id: installation-001-2-existing-state
-          decision: "互換性のある既存バージョンを維持し、互換性の問題がある場合は既存インストールを黙って上書きまたはダウングレードせず、明示する。"
-          status: "⚠️Discussion Approved"
+          decision: "各コンポーネントの導入前に所定の配置先を確認する。検出した導入済み状態はアプリまたはランタイムの版にかかわらず維持して導入をスキップし、取得可能な場合はその版を報告する。承認済み固定版は未導入の場合のみ適用する。既存のアプリ別Python環境は、runtime-001の正確なPython固定版と一致しない場合、変更せず明示的に失敗させる。再利用状態にも互換性検査と必須スモークテストを実施し、非対応なら明示的に失敗させる。不完全または検査不能な状態を上書き・黙って修復しない。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-install-idempotency.md"
+        - id: installation-001-3-single-file
+          decision: "この段階ではインストーラー全体をルートのinstall.sh 1ファイルに実装し、ファイル分割は後回しにする。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: installation-001-4-project-install-root
+          decision: "システム全体への導入でないアプリと環境は、実行元の作業ディレクトリ直下にある可視のlocal-ai-setup/へ配置する。SD.Nextが安定して動作しないため、事前検査で隠しパス要素または空白を含むパスを拒否する。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: installation-001-5-detection-scope
+          decision: "OS/ホストランタイムはシステムのパッケージ/ランタイム情報、Pythonは選択済み管理ツール、PyTorchはアプリ別環境で検出する。AIアプリは実行元プロジェクトの local-ai-setup/ 配下のみで検出し、ホーム/システム全体の任意パスを検索しない。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-install-idempotency.md"
   テスト:
     - id: testing-001-install-test
       decision: "ルート直下のinstall.test.shはsudoや実際のシステムインストールを行わずにインストーラーの挙動を検証する。"
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
+      sub_decisions:
+        - id: testing-001-1-runtime-smoke-checks
+          decision: "インストールしたアプリに対してモデル不要のランタイム/GPUスモークテストを実施し、必須検査に失敗した場合は非ゼロで終了する。ユーザー提供モデルなしでOllamaの推論を検証したと主張せず、モデルをダウンロードしない。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+  メンテナンス:
+    - id: maintenance-001-version-discovery
+      decision: "対象CPU/GPU/カーネルの事前検査やsudo、Python管理ツールを必要としない非インストールモード install.sh --check-updates を提供する。システム/アプリの導入状態や承認済み固定版を変更しない。"
+      status: "✅️Implementation Approved"
+      link: "records/local-ai-setup-maintenance-strategy.md"
+      sub_decisions:
+        - id: maintenance-001-1-source-specific-metadata
+          decision: "候補検出と完全性レビューには公式のソース別メタデータを使う。表示は対象名、Installed、Pinned、Candidate、Compatibilityのみにし、installation-001-5-detection-scopeに従って導入状態を検出する。不在は確認できた場合のみNot Installedとし、検査不能または導入済み版を特定できない場合は診断と非ゼロ終了を伴うUNKNOWNとする。安定版を優先し、コミット/ハッシュ識別子は表示しない。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-installed-version-reporting.md"
+        - id: maintenance-001-2-pinned-installation
+          decision: "引数なしの通常インストールは承認済みの正確な固定版を使い続け、更新確認で見つけた候補を自動導入したり固定版を変更したりしない。"
+          status: "✅️Implementation Approved"
+        - id: maintenance-001-3-candidate-validation
+          decision: "候補固定版は、ソース別の完全性確認、ホスト/アプリの全体互換性評価、対象環境で必要なランタイム/GPUスモークテストの後にのみ昇格する。リリースが存在するだけでは互換性を証明しない。"
+          status: "✅️Implementation Approved"
+        - id: maintenance-001-4-installed-label-source
+          decision: "gitチェックアウトのアプリ（llama.cpp、ComfyUI、SD.Next）では、Installedラベルをローカルのgit HEADのみから導出する。HEADが applications-001-1-release-pins の承認済みコミットと一致する場合は承認済みタグを表示し、そのピンにタグがない場合（SD.Next）は `approved revision` を表示する。それ以外は診断付きのUNKNOWNとする。fetch、git describe、タグ検索、コミットやハッシュ、そこから導出した識別子の表示は一切行わない。OllamaとvLLMは既存の版情報源（`ollama --version`、導入済みvLLMパッケージの版）から解析できた版のみを表示し、読み取れない・解析できない場合はUNKNOWNとする。チェックモードでは、いずれかのラベルがUNKNOWNなら非ゼロで終了する。インストール時の既存状態ログは同じラベルを情報としてのみ使い、インストール結果は変えない。インストール結果は installation-001-2-existing-state が定める。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-installed-label-source.md"
+        - id: maintenance-001-5-python-manager-absence
+          decision: "proto も mise も存在しない場合、導入済みPythonの状態は `Not Installed` ではなく診断付きのUNKNOWNとし、チェックモードでは非ゼロで終了する。チェックモードはPython管理ツールがなくても実行し、管理ツールを導入しない。インストールモードは runtime-001-per-app-python-pytorch の前提条件エラーを維持し、管理ツールを導入せずに停止する。"
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-installed-label-source.md"
+        - id: maintenance-001-6-candidate-discovery-failure
+          decision: "候補ソースを取得できない場合、またはソースが失敗・不完全・不正な形式のメタデータを返した場合、該当候補を診断付きのUNKNOWNとし、チェックモードを非ゼロで終了させる。不完全とは、必須の候補フィールド（版、日付、ソースのコミット）が欠けていることを指す。不正または読み取れない成果物ダイジェストも発見失敗とする。ダイジェストが存在しないことは発見失敗ではなく、maintenance-001-7-candidate-integrity-unknown が扱う。発見処理はインストール、固定版の変更、システムやアプリの状態変更を一切行わない。"
+          status: "✅️Implementation Approved"
+        - id: maintenance-001-7-candidate-integrity-unknown
+          decision: "候補の成果物についてソースがダイジェストを公開していない場合、その候補の完全性をUNKNOWNとし、診断を付けて報告する。これだけではチェックモードは非ゼロで終了しない。そのような候補は、maintenance-001-3 のソース別完全性確認が完了するまで昇格できない。ダイジェストデータの取得・解析・検証の失敗は maintenance-001-6 の発見失敗であり、非ゼロで終了する。このゼロ終了の規則は候補側の完全性にのみ適用する。導入済み状態のUNKNOWNは maintenance-001-1 の非ゼロ終了を維持し、maintenance-001-1 が定める表示列以外の列は追加しない。"
+          status: "✅️Implementation Approved"

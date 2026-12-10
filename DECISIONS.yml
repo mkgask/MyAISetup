@@ -2,45 +2,146 @@ version: "1.0"
 decisions:
   Platform:
     - id: platform-001-supported-host
-      decision: "Support only Ubuntu 24.04 LTS on AMD Ryzen AI Max+ 395."
-      status: "⚠️Discussion Approved"
-      link: "records/local-ai-setup-baseline.md"
+      decision: "Support Ubuntu 26.04 LTS only on AMD Ryzen AI Max+ 395; match the CPU model case-insensitively while requiring that exact SKU. Add each later Ubuntu LTS only after release-specific compatibility validation; exclude Ubuntu 24.04 and interim releases."
+      status: "✅️Implementation Approved"
+      link: "records/local-ai-setup-ubuntu-2604-support.md"
     - id: platform-002-rocm-version-policy
       decision: "Prioritize the newest ROCm 10.x release validated for this host, pin exact versions, and allow app-specific ROCm user-space when needed; verify compatibility with the host driver."
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
       sub_decisions:
         - id: platform-002-1-compatibility-gate
-          decision: "If a required app has no validated runtime path, report the incompatibility; do not silently omit the app or downgrade host ROCm."
-          status: "⚠️Discussion Approved"
+          decision: "Verify each explicitly enabled Ubuntu LTS, the running kernel, host driver, and every required app runtime have a supported path; reject unvalidated releases before system changes and run runtime smoke checks after installation. Fail instead of silently omitting an app or downgrading host ROCm."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ubuntu-2604-support.md"
+        - id: platform-002-2-kernel-preflight
+          decision: "Require a running kernel >=7.0. If the requirement is unmet, stop before system changes; do not install or switch kernels or reboot."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: platform-002-3-host-rocm-pin
+          decision: "For Ubuntu 26.04, install ROCm Core 10.1.0 for gfx1151 from AMD's ubuntu2604 repository using amdrocm10.1-gfx1151=10.1.0-3 and amdrocm-core-dev10.1-gfx1151=10.1.0-3; use the supported Ubuntu inbox kernel driver. Add later LTS repository/pin combinations only after validation."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ubuntu-2604-support.md"
+        - id: platform-002-4-rocm-repository-signing-key
+          decision: "For Ubuntu 26.04, fetch the ROCm Core APT key from keyserver.ubuntu.com using primary fingerprint D0F004A0025A1145C7807FCD0701EAC4D5E02107 and verify it before use. Retain source-scoped signed-by verification; migrate only the known installer-managed legacy keyring and fail on unknown key/source state."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ubuntu-2604-rocm-signing-key.md"
   Applications:
     - id: applications-001-supported-ai-stack
       decision: "Support llama.cpp, Ollama, vLLM, SD.Next (the selected Stable Diffusion WebUI), and ComfyUI. Install validated, pinned releases; model downloads are out of scope."
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
+      sub_decisions:
+        - id: applications-001-1-release-pins
+          decision: "Pin llama.cpp v0.7.0 at 620d2225cc436ab0b001e3200e590e3b286ef9ab; Ollama v0.40.11 using the official ollama-linux-amd64.tar.zst base archive (SHA-256 7bedab90dd122661be78798e9f0edf37fccf0cccf2699d2c58ea1a3afdc04b6d) and ollama-linux-amd64-rocm.tar.zst add-on (SHA-256 0e45493c905b781108cdce1986dfcdb629b29c829f326ded12fc4abde1299d8e); vLLM v0.32.0 at 5df63a7203cdb9328d824a27b682e77c7b9928be; ComfyUI v0.43.0 at 426f5eea52a7ece1dd599fff4cb6cd1f352ddd24; and SD.Next at 936d0d84b8f72c4467f5b100b3f0970643c0d78d."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ollama-archive-layout.md"
+        - id: applications-001-2-ollama-archive-composition
+          decision: "For the pinned Ollama v0.40.11 assets, verify each SHA-256, extract the base before the ROCm add-on into one isolated staging tree, and publish only after confirming bin/ollama and lib/ollama/rocm_v7_2; fail without publishing an incomplete install."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-ollama-archive-layout.md"
   Runtime:
     - id: runtime-001-per-app-python-pytorch
       decision: "Where required, pin Python and PyTorch per application and keep environments app-local. Use installed proto first, otherwise mise; if neither exists, report a prerequisite error and stop without installing a manager."
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
+      sub_decisions:
+        - id: runtime-001-1-python-pin
+          decision: "Use Python 3.12.16 in separate environments for vLLM, ComfyUI, and SD.Next; llama.cpp and Ollama do not use these Python environments."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: runtime-001-2-image-pytorch-pins
+          decision: "For ComfyUI and SD.Next, use AMD ROCm 7.2.1 wheels: torch 2.9.1+rocm7.2.1.lw.gitff65f5bc, torchvision 0.24.0+rocm7.2.1.gitb919bd0c, triton 3.5.1+rocm7.2.1.gita272dfa8, and torchaudio 2.9.0+rocm7.2.1.gite3c6ee2b."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: runtime-001-3-managed-python-selection
+          decision: "For new app-local Python environments, use only the exact approved pin. If it is not installed, install it through the selected manager instead of selecting another installed version. Validate the required CPython 3.12 ABI before creating the environment."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-python-vllm-selection.md"
+        - id: runtime-001-4-image-rocm-library-path
+          decision: "For ComfyUI and SD.Next using the pinned AMD ROCm 7.2.1 PyTorch stack, prepend the detected host ROCm lib directory to LD_LIBRARY_PATH for installer smoke checks and user launch commands, preserving inherited entries. Do not change global linker configuration or apply this host ROCm path to vLLM."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-image-rocm-library-path.md"
+          sub_decisions:
+            - id: runtime-001-4-1-sdnext-launch-env-preservation
+              decision: "For SD.Next launcher smoke checks and user launch commands, set DISABLE_VENV_LIBS=1 and construct LD_LIBRARY_PATH with the detected host ROCm lib directory, SD.Next venv/lib, then inherited entries; webui.sh otherwise replaces an incoming path with venv/lib. Do not edit the pinned launcher or change global linker configuration."
+              status: "✅️Implementation Approved"
+              link: "records/local-ai-setup-sdnext-launch-env-preservation.md"
     - id: runtime-002-vllm-build-fallback
       decision: "Use a compatible stable vLLM wheel when available; otherwise build from a pinned upstream commit and validate the build and GPU smoke test. Do not use an unpinned nightly."
-      status: "⚠️Discussion Approved"
-      link: "records/local-ai-setup-baseline.md"
+      status: "✅️Implementation Approved"
+      link: "records/local-ai-setup-implementation.md"
+      sub_decisions:
+        - id: runtime-002-1-vllm-stable-wheel
+          decision: "Use the CPython 3.12 vLLM 0.32.0+rocm723 wheel from commit 5df63a7203cdb9328d824a27b682e77c7b9928be with torch 2.13.0+git733fca1, triton 3.8.0+git669b31ac, and torchvision 0.28.0+8fb8771 in its own environment; do not mix it with the ROCm 7.2.1 PyTorch stack."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: runtime-002-2-vllm-openmpi-runtime
+          decision: "If the project-local vLLM MPI prefix exists, reuse it only when complete and compatible; otherwise fail without modifying it. If absent, use a loadable host libmpi_cxx.so.40; when unavailable, build Open MPI 4.1.8 with C++ bindings from the official source archive pinned to SHA-256 466f68e3132a1dc02710cc2011fafced8336d98359fa2dae4dddcfd5719f12a9 into a separate project-local prefix. Keep host and app state untouched. Apply the selected runtime to vLLM import/GPU smoke checks and user commands; expose local-runtime OPAL_PREFIX, LD_LIBRARY_PATH, and PATH via an activation helper."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-vllm-mpi-runtime.md"
   Installation:
     - id: installation-001-installer-contract
       decision: "Root install.sh runs the full one-shot setup with no arguments, displays usage for --help, and supports curl | bash."
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
       sub_decisions:
         - id: installation-001-1-install-scope
           decision: "Keep AI apps and per-app environments user-owned. Use an app's user-level global mode when available; otherwise install it under the invoking project directory. Use sudo only for OS and host ROCm dependencies."
-          status: "⚠️Discussion Approved"
+          status: "✅️Implementation Approved"
         - id: installation-001-2-existing-state
-          decision: "Preserve compatible existing versions; report incompatibilities instead of silently overwriting or downgrading an existing installation."
-          status: "⚠️Discussion Approved"
+          decision: "Before installing each component, inspect its intended target. Preserve and skip any detected installation regardless of its application or runtime version; report that version when available. Apply approved pins only when absent. A reused app-local Python environment must match its exact runtime-001 Python pin or fail explicitly without modification. Run compatibility and required smoke checks on reused state, failing explicitly when unsupported. Never overwrite or silently repair partial/uninspectable state."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-install-idempotency.md"
+        - id: installation-001-3-single-file
+          decision: "Keep the complete installer implementation in the root install.sh for this phase; defer splitting it into files."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: installation-001-4-project-install-root
+          decision: "Place non-system applications and environments under the visible local-ai-setup/ directory in the invoking working directory; preflight must reject paths containing hidden components or whitespace because SD.Next does not support them reliably."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+        - id: installation-001-5-detection-scope
+          decision: "Detect OS and host runtime components through system package/runtime records, Python through the selected manager, and PyTorch within each app-local environment. Detect AI applications only under the invoking project's local-ai-setup/ tree; do not scan arbitrary home/system paths."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-install-idempotency.md"
   Testing:
     - id: testing-001-install-test
       decision: "The root install.test.sh tests installer behavior without sudo or real system installations."
-      status: "⚠️Discussion Approved"
+      status: "✅️Implementation Approved"
       link: "records/local-ai-setup-baseline.md"
+      sub_decisions:
+        - id: testing-001-1-runtime-smoke-checks
+          decision: "Run no-model runtime/GPU smoke checks for the installed applications and stop with a non-zero result if a required check fails. Do not claim Ollama inference is verified without a user-provided model; never download a model."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-implementation.md"
+  Maintenance:
+    - id: maintenance-001-version-discovery
+      decision: "Provide a non-installing install.sh --check-updates mode independent of target CPU/GPU/kernel preflight and without sudo or Python-manager prerequisites; it must not change system/app installations or approved pins."
+      status: "✅️Implementation Approved"
+      link: "records/local-ai-setup-maintenance-strategy.md"
+      sub_decisions:
+        - id: maintenance-001-1-source-specific-metadata
+          decision: "Use official source-specific metadata for candidate discovery and integrity review. Display only component, Installed, Pinned, Candidate, and Compatibility; detect installed state within installation-001-5-detection-scope, show Not Installed only for confirmed absence, and report uninspectable or unidentifiable present state as UNKNOWN with a diagnostic and non-zero exit. Prefer stable releases and never display commit/hash identifiers."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-installed-version-reporting.md"
+        - id: maintenance-001-2-pinned-installation
+          decision: "Keep normal no-argument installation on exact approved pins; update discovery must not install candidates or change pins automatically."
+          status: "✅️Implementation Approved"
+        - id: maintenance-001-3-candidate-validation
+          decision: "Promote a candidate pin only after source-specific integrity review, full host/app compatibility assessment, and required target runtime/GPU smoke tests; release availability alone does not establish compatibility."
+          status: "✅️Implementation Approved"
+        - id: maintenance-001-4-installed-label-source
+          decision: "For git-checkout applications (llama.cpp, ComfyUI, SD.Next), derive the Installed label from local git HEAD only: show the approved tag when HEAD equals the approved commit in applications-001-1-release-pins, show `approved revision` when that pin has no tag (SD.Next), and otherwise show UNKNOWN with a diagnostic. Never fetch, run git describe, look up tags, or display a commit, hash, or identifier derived from one. Ollama and vLLM show only the version parsed from their existing version sources (`ollama --version`; the installed vLLM package version), and UNKNOWN when unreadable or unparseable. Check mode exits non-zero for any UNKNOWN label. Install-time existing-state logs use the same labels as information only; they never change the install result, which installation-001-2-existing-state governs."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-installed-label-source.md"
+        - id: maintenance-001-5-python-manager-absence
+          decision: "When neither proto nor mise is present, report the Installed Python state as UNKNOWN with a diagnostic, not `Not Installed`, and exit non-zero in check mode. Check mode must still run without a Python manager and must not install one. Install mode keeps the runtime-001-per-app-python-pytorch prerequisite error and stops without installing a manager."
+          status: "✅️Implementation Approved"
+          link: "records/local-ai-setup-installed-label-source.md"
+        - id: maintenance-001-6-candidate-discovery-failure
+          decision: "When a candidate source cannot be fetched, or returns failed, incomplete, or malformed metadata, report the affected candidate as UNKNOWN with a diagnostic and make check mode exit non-zero. Incomplete means a required candidate field (version, date, or source commit) is missing; a malformed or unreadable artifact digest is also a discovery failure. Missing artifact digests are not discovery failures; maintenance-001-7-candidate-integrity-unknown governs them. Discovery never installs, changes pins, or alters system or application state."
+          status: "✅️Implementation Approved"
+        - id: maintenance-001-7-candidate-integrity-unknown
+          decision: "When a candidate artifact's source publishes no digest for it, report that candidate's integrity as UNKNOWN with a diagnostic; this alone does not make check mode exit non-zero. Such a candidate is not promotable until the source-specific integrity review under maintenance-001-3 completes. Failures to fetch, parse, or validate digest data are discovery failures under maintenance-001-6 and exit non-zero. This zero-exit rule applies only to candidate-side integrity; present-state UNKNOWN keeps the non-zero exit of maintenance-001-1, and no displayed column is added beyond maintenance-001-1's set."
+          status: "✅️Implementation Approved"
