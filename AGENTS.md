@@ -64,4 +64,5 @@
 - `codegraph`: `codegraph` - Maps code to tests, breakage, affected flows, and business-logic risk.
 - `uv`: `uv`
 - `serena`: `serena`
+- `ShellCheck`: `.dev/bin/shellcheck` - Use it to lint shell scripts when relevant.
 <!-- END MYDEVSETUP DEV TOOLS -->
