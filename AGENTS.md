@@ -13,9 +13,12 @@
 
 - Read each document only when necessary.
 - Whenever you create a new document, be sure to add it here.
-- You do not need to add Japanese documentation.
+- Japanese versions under `.docs/ja/` are for human readers. Create or update them only when writing Japanese documentation, following [PRINCIPLES.md](.docs/PRINCIPLES.md); do not consider them during normal work, and do not list them in this index.
 - You do not need to make any changes to AGENTS.md other than adding or removing documentation.
 
+## User guide
+
+- [README.md](README.md)
 
 
 ## PRINCIPLES (Documents, Developments, Condig, Tests)
@@ -30,7 +33,23 @@
 
 [records/](records/)
 - [local-ai-setup-baseline.md](records/local-ai-setup-baseline.md)
-- [日本語版](.docs/ja/records/local-ai-setup-baseline.md)
+- [local-ai-setup-implementation.md](records/local-ai-setup-implementation.md)
+- [local-ai-setup-maintenance-strategy.md](records/local-ai-setup-maintenance-strategy.md)
+- [local-ai-setup-update-check-output.md](records/local-ai-setup-update-check-output.md)
+- [local-ai-setup-installed-version-reporting.md](records/local-ai-setup-installed-version-reporting.md)
+- [local-ai-setup-installed-label-source.md](records/local-ai-setup-installed-label-source.md)
+- [local-ai-setup-install-idempotency.md](records/local-ai-setup-install-idempotency.md)
+- [local-ai-setup-ubuntu-2604-support.md](records/local-ai-setup-ubuntu-2604-support.md)
+- [local-ai-setup-ubuntu-2604-rocm-signing-key.md](records/local-ai-setup-ubuntu-2604-rocm-signing-key.md)
+- [local-ai-setup-ollama-archive-layout.md](records/local-ai-setup-ollama-archive-layout.md)
+- [local-ai-setup-python-vllm-selection.md](records/local-ai-setup-python-vllm-selection.md)
+- [local-ai-setup-vllm-mpi-runtime.md](records/local-ai-setup-vllm-mpi-runtime.md)
+- [local-ai-setup-image-rocm-library-path.md](records/local-ai-setup-image-rocm-library-path.md)
+- [local-ai-setup-sdnext-launch-env-preservation.md](records/local-ai-setup-sdnext-launch-env-preservation.md)
+- [local-ai-setup-readme-usage.md](records/local-ai-setup-readme-usage.md)
+- [local-ai-setup-readme-gemma-examples.md](records/local-ai-setup-readme-gemma-examples.md)
+- [local-ai-setup-vllm-model-format.md](records/local-ai-setup-vllm-model-format.md)
+- [local-ai-setup-comfyui-empty-state-validation.md](records/local-ai-setup-comfyui-empty-state-validation.md)
 
 
 
