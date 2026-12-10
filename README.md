@@ -12,6 +12,25 @@ Ubuntu 26.04 LTS の対象環境で、プロジェクトディレクトリから
 - インストーラーはモデルをダウンロードしません。アプリごとに対応形式が異なるため、以下の説明に従ってローカルモデルを指定するか、対応する形式のモデルを実行時に Hugging Face から取得してください。モデルの形式・サイズ・ライセンスを確認してから利用します。実行時のダウンロードとキャッシュはアプリごとに行われます。
 - アプリを終了するには、起動したターミナルで `Ctrl+C` を押します。
 
+## OpenAI互換APIサーバー
+
+ルートの `op.sh` から、vLLMまたはOllamaを起動できます。コマンドはプロジェクト内の `local-ai-setup/` を使い、APIはこのPC上だけで待ち受けます。
+
+```bash
+./op.sh serve vllm <Hugging FaceモデルID>
+./op.sh serve ollama <Ollamaモデル名>
+```
+
+vLLMは `http://127.0.0.1:8000/v1`、Ollamaは `http://127.0.0.1:11434/v1` で利用できます。vLLMのモデルIDは未キャッシュの場合にHugging Faceから取得されます。Ollamaは指定モデルを起動前に取得し、データを `local-ai-setup/ollama/models/` に保存します。OllamaのAPIではdaemon起動時にモデルを固定しないため、各リクエストにも同じモデル名を指定してください。
+
+```bash
+curl http://127.0.0.1:11434/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"<Ollamaモデル名>","messages":[{"role":"user","content":"こんにちは"}]}'
+```
+
+起動したターミナルで `Ctrl+C` を押すとサーバーが終了します。Ollamaでは管理対象のdaemonも一緒に停止します。
+
 ## llama.cpp
 
 GGUF形式のモデルを使います。ローカルに用意したモデルファイルは `-m` にパスを指定します。

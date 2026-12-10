@@ -28,9 +28,9 @@ decisions:
           link: "records/local-ai-setup-ubuntu-2604-rocm-signing-key.md"
   Applications:
     - id: applications-001-supported-ai-stack
-      decision: "Support llama.cpp, Ollama, vLLM, SD.Next (the selected Stable Diffusion WebUI), and ComfyUI. Install validated, pinned releases; model downloads are out of scope."
+      decision: "Support llama.cpp, Ollama, vLLM, SD.Next (the selected Stable Diffusion WebUI), and ComfyUI. Install validated, pinned releases."
       status: "✅️Implementation Approved"
-      link: "records/local-ai-setup-baseline.md"
+      link: "records/local-ai-setup-op-cli.md"
       sub_decisions:
         - id: applications-001-1-release-pins
           decision: "Pin llama.cpp v0.7.0 at 620d2225cc436ab0b001e3200e590e3b286ef9ab; Ollama v0.40.11 using the official ollama-linux-amd64.tar.zst base archive (SHA-256 7bedab90dd122661be78798e9f0edf37fccf0cccf2699d2c58ea1a3afdc04b6d) and ollama-linux-amd64-rocm.tar.zst add-on (SHA-256 0e45493c905b781108cdce1986dfcdb629b29c829f326ded12fc4abde1299d8e); vLLM v0.32.0 at 5df63a7203cdb9328d824a27b682e77c7b9928be; ComfyUI v0.43.0 at 426f5eea52a7ece1dd599fff4cb6cd1f352ddd24; and SD.Next at 936d0d84b8f72c4467f5b100b3f0970643c0d78d."
@@ -40,6 +40,9 @@ decisions:
           decision: "For the pinned Ollama v0.40.11 assets, verify each SHA-256, extract the base before the ROCm add-on into one isolated staging tree, and publish only after confirming bin/ollama and lib/ollama/rocm_v7_2; fail without publishing an incomplete install."
           status: "✅️Implementation Approved"
           link: "records/local-ai-setup-ollama-archive-layout.md"
+        - id: applications-001-3-user-directed-model-downloads
+          decision: "Installer setup and installer smoke checks never download models. Explicit user-invoked application operations may retrieve only the model the user requested, using that application's native behavior; do not download other models implicitly."
+          status: "✅️Implementation Approved"
   Runtime:
     - id: runtime-001-per-app-python-pytorch
       decision: "Where required, pin Python and PyTorch per application and keep environments app-local. Use installed proto first, otherwise mise; if neither exists, report a prerequisite error and stop without installing a manager."
@@ -145,3 +148,8 @@ decisions:
         - id: maintenance-001-7-candidate-integrity-unknown
           decision: "When a candidate artifact's source publishes no digest for it, report that candidate's integrity as UNKNOWN with a diagnostic; this alone does not make check mode exit non-zero. Such a candidate is not promotable until the source-specific integrity review under maintenance-001-3 completes. Failures to fetch, parse, or validate digest data are discovery failures under maintenance-001-6 and exit non-zero. This zero-exit rule applies only to candidate-side integrity; present-state UNKNOWN keeps the non-zero exit of maintenance-001-1, and no displayed column is added beyond maintenance-001-1's set."
           status: "✅️Implementation Approved"
+  Operations:
+    - id: operations-001-openai-api-serving
+      decision: "Provide root `op.sh serve <vllm|ollama> <model-id>` using paths relative to the script's project root. vLLM must source the project-local MPI-aware activation helper and serve the requested model on loopback `127.0.0.1:8000`. Ollama must use the project-local model store and loopback `127.0.0.1:11434`, refuse to reuse an already-responding API, supervise daemon startup/readiness, pull only the requested model, then keep the daemon running; stop the child on startup, readiness, pull failure, or user interruption. Explain that Ollama OpenAI-compatible requests target `/v1` and include the model ID in each request. Reject missing/unsupported arguments, keep serving in the foreground, and do not alter installation state or expose a remote bind. Format launcher messages only: `❌️ERROR` red and `⚠️WARNING` yellow on stderr, `✅️SUCCESS` green on stdout, and plain `INFO` on stdout. Emit ANSI colors only to a terminal and suppress them when `NO_COLOR` is set. Preserve message meaning and stream routing; add no logging concepts, files, or warning conditions."
+      status: "✅️Implementation Approved"
+      link: "records/local-ai-setup-op-cli.md"

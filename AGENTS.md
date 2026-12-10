@@ -50,6 +50,7 @@
 - [local-ai-setup-readme-gemma-examples.md](records/local-ai-setup-readme-gemma-examples.md)
 - [local-ai-setup-vllm-model-format.md](records/local-ai-setup-vllm-model-format.md)
 - [local-ai-setup-comfyui-empty-state-validation.md](records/local-ai-setup-comfyui-empty-state-validation.md)
+- [local-ai-setup-op-cli.md](records/local-ai-setup-op-cli.md)
 
 
 
