@@ -28,9 +28,9 @@ decisions:
           link: "records/local-ai-setup-ubuntu-2604-rocm-signing-key.md"
   アプリケーション:
     - id: applications-001-supported-ai-stack
-      decision: "llama.cpp、Ollama、vLLM、選定したStable Diffusion WebUIのSD.Next、ComfyUIを対象とする。検証済みのバージョンを固定して導入し、モデルのダウンロードは範囲外とする。"
+      decision: "llama.cpp、Ollama、vLLM、選定したStable Diffusion WebUIのSD.Next、ComfyUIを対象とする。検証済みのバージョンを固定して導入する。"
       status: "✅️Implementation Approved"
-      link: "records/local-ai-setup-baseline.md"
+      link: "records/local-ai-setup-op-cli.md"
       sub_decisions:
         - id: applications-001-1-release-pins
           decision: "llama.cpp v0.7.0（620d2225cc436ab0b001e3200e590e3b286ef9ab）、公式のOllama v0.40.11 ollama-linux-amd64.tar.zstベースアーカイブ（SHA-256 7bedab90dd122661be78798e9f0edf37fccf0cccf2699d2c58ea1a3afdc04b6d）とollama-linux-amd64-rocm.tar.zstアドオン（SHA-256 0e45493c905b781108cdce1986dfcdb629b29c829f326ded12fc4abde1299d8e）、vLLM v0.32.0（5df63a7203cdb9328d824a27b682e77c7b9928be）、ComfyUI v0.43.0（426f5eea52a7ece1dd599fff4cb6cd1f352ddd24）、SD.Next（936d0d84b8f72c4467f5b100b3f0970643c0d78d）に固定する。"
@@ -40,6 +40,9 @@ decisions:
           decision: "固定したOllama v0.40.11の両アセットでSHA-256を検証し、ベースをROCmアドオンより先に同一の隔離ステージング領域へ展開する。bin/ollama と lib/ollama/rocm_v7_2 を確認した場合に限り公開し、不完全な導入は公開せず失敗させる。"
           status: "✅️Implementation Approved"
           link: "records/local-ai-setup-ollama-archive-layout.md"
+        - id: applications-001-3-user-directed-model-downloads
+          decision: "インストーラーのセットアップとインストーラーのスモークテストではモデルをダウンロードしない。ユーザーが明示的に呼び出すアプリ操作では、そのアプリ標準の方法でユーザーが指定したモデルのみ取得してよい。他のモデルを暗黙にダウンロードしない。"
+          status: "✅️Implementation Approved"
   ランタイム:
     - id: runtime-001-per-app-python-pytorch
       decision: "必要なアプリごとにPythonとPyTorchのバージョンを固定し、環境をアプリ別に保つ。インストール済みのprotoを優先し、なければmiseを使う。どちらもなければ前提不足を明示して停止し、管理ツールは自動導入しない。"
@@ -140,3 +143,8 @@ decisions:
         - id: maintenance-001-7-candidate-integrity-unknown
           decision: "候補の成果物についてソースがダイジェストを公開していない場合、その候補の完全性をUNKNOWNとし、診断を付けて報告する。これだけではチェックモードは非ゼロで終了しない。そのような候補は、maintenance-001-3 のソース別完全性確認が完了するまで昇格できない。ダイジェストデータの取得・解析・検証の失敗は maintenance-001-6 の発見失敗であり、非ゼロで終了する。このゼロ終了の規則は候補側の完全性にのみ適用する。導入済み状態のUNKNOWNは maintenance-001-1 の非ゼロ終了を維持し、maintenance-001-1 が定める表示列以外の列は追加しない。"
           status: "✅️Implementation Approved"
+  運用:
+    - id: operations-001-openai-api-serving
+      decision: "ルートの `op.sh serve <vllm|ollama> <model-id>` を提供し、パスはスクリプトのプロジェクトルートを基準とする。vLLMはプロジェクト内のMPI対応有効化ヘルパーを読み込み、指定モデルをループバック `127.0.0.1:8000` でサーブする。Ollamaはプロジェクト内モデルストアとループバック `127.0.0.1:11434` を使い、応答中の既存APIを再利用せず、daemonの起動と準備完了を監督し、指定モデルのみpullしてからdaemonを維持する。起動、準備確認、pullの失敗時またはユーザーによる中断時は子プロセスを停止する。OllamaのOpenAI互換リクエストは `/v1` を対象とし、各リクエストにモデルIDを含めることを説明する。引数不足・未対応の引数は拒否し、フォアグラウンドで実行する。インストール状態を変更せず、外部待受を公開しない。運用メッセージの表示のみを整形し、stderrには赤色の `❌️ERROR` と黄色の `⚠️WARNING`、stdoutには緑色の `✅️SUCCESS` と装飾なしの `INFO` を表示する。ANSI色は端末出力時のみ使い、`NO_COLOR` 設定時は抑止する。メッセージの意味と出力先を維持し、ログ機構・ログファイル・新しい警告条件は追加しない。"
+      status: "✅️Implementation Approved"
+      link: "records/local-ai-setup-op-cli.md"
